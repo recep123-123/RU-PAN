@@ -1,0 +1,27 @@
+{
+  "version": 2,
+  "rewrites": [
+    { "source": "/api/market",    "destination": "/api/market.js" },
+    { "source": "/api/liquidity", "destination": "/api/liquidity.js" },
+    { "source": "/api/attention", "destination": "/api/attention.js" }
+  ],
+  "functions": {
+    "api/market.js":    { "maxDuration": 10 },
+    "api/liquidity.js": { "maxDuration": 10 },
+    "api/attention.js": { "maxDuration": 10 }
+  },
+  "headers": [
+    {
+      "source": "/index.html",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    }
+  ]
+}
