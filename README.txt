@@ -1,3 +1,119 @@
+OMNINOMICS v5.0.3 — Vercel Public Output Directory Fix
+
+DÜZELTİLEN HATA:
+Vercel logundaki:
+  Error: No Output Directory named "public" found after the Build completed.
+
+Sebep:
+Vercel "Other / Static" import ayarında build sonrası "public" klasörü bekliyordu.
+Önceki pakette public klasörü yoktu.
+
+Bu pakette:
+- public/ klasörü eklendi.
+- public/index.html eklendi.
+- vercel.json içine "outputDirectory": "public" eklendi.
+- buildCommand statik ve güvenli bırakıldı.
+- functions bloğu yok.
+- API endpointleri rewrites ile korunuyor.
+- Türev verileri karar sistemine bağlı değil; sadece panelde.
+
+YÜKLEME:
+1. GitHub repo kökünü mümkünse temizle.
+2. Bu ZIP içindeki dosyaları repo köküne yükle.
+3. Özellikle public/ klasörünün yüklendiğinden emin ol.
+4. Commit changes.
+5. Vercel deploy'u yeniden başlat.
+6. Deploy sonrası Ctrl+F5 yap.
+
+Dosyalar:
+index.html
+public/
+  index.html
+package.json
+.vercelignore
+vercel.json
+README.txt
+api/
+  market.js
+  liquidity.js
+  attention.js
+
+--- Önceki README ---
+OMNINOMICS v5.0.2 — Vercel "Function must contain at least one property" Fix
+
+DÜZELTİLEN HATA:
+Vercel logundaki:
+  Error: Function must contain at least one property.
+
+Sebep:
+vercel.json içinde boş function config vardı:
+  "functions": {
+    "api/market.js": {},
+    "api/liquidity.js": {},
+    "api/attention.js": {}
+  }
+
+Vercel yeni CLI bunu kabul etmiyor. Bu blok tamamen kaldırıldı.
+API endpointleri rewrites ile çalışmaya devam eder.
+
+YÜKLEME:
+1. GitHub repo kökünü mümkünse temizle.
+2. Bu ZIP içindeki dosyaları repo köküne yükle.
+3. Commit changes.
+4. Vercel deploy'u yeniden başlat.
+5. Deploy sonrası Ctrl+F5 yap.
+
+Dosyalar:
+index.html
+package.json
+.vercelignore
+vercel.json
+README.txt
+api/
+  market.js
+  liquidity.js
+  attention.js
+
+Türev verileri karar sistemine bağlı değildir; sadece panelde izlenir.
+
+--- Önceki README ---
+OMNINOMICS v5.0.1 SAFE — Vercel Deploy Fix
+
+Bu paket, arkadaşının v5.0.0 paketinden üretildi.
+
+Yapılan güvenli düzeltmeler:
+1. Vercel deploy için package.json eklendi.
+2. Eski Vite/React build ayarlarının deploy'u bozmasını önlemek için buildCommand/installCommand statik hale getirildi.
+3. .vercelignore eklendi; eski src/dist/workers kalıntıları deploy'a karışmasın.
+4. vercel.json catch-all fallback eklendi.
+5. maxDuration değerleri kaldırıldı; plan/config çakışması yaşanmasın.
+6. Türev/orderbook/funding verileri karar motorundan çıkarıldı.
+7. Türev & Likidite endpointleri ve panelleri korundu; sadece izleme paneli olarak kalır.
+
+ÖNEMLİ:
+- Türev verileri karar sistemine bağlı değildir.
+- Top 200 radar eklenmedi.
+- Bu paket static/Vercel uyumludur; npm build gerektirmez.
+
+Yükleme:
+1. GitHub repo kökünü mümkünse temizle.
+2. Bu ZIP'in içindeki dosyaları repo köküne yükle.
+3. Commit changes.
+4. Vercel deploy bekle.
+5. Deploy sonrası Ctrl+F5 yap.
+
+Dosyalar:
+index.html
+package.json
+.vercelignore
+vercel.json
+README.txt
+api/
+  market.js
+  liquidity.js
+  attention.js
+
+--- Arkadaş Paketinin Eski README'i ---
 OMNINOMICS Trade Engine v5.0.0
 ================================
 

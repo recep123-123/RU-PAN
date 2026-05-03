@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>OMNINOMICS Trade Engine v5.0.0</title>
+<title>OMNINOMICS Trade Engine v5.0.2 Vercel Fix</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:; font-src 'self' data:;">
 <style>
 :root{
@@ -259,7 +259,7 @@ async function getDerivatives(){
 function technicals(c){let cl=c.map(x=>x.close),h=c.map(x=>x.high),l=c.map(x=>x.low),v=c.map(x=>x.volume),times=c.map(x=>x.time),mac=MACD(cl),boll=Boll(cl),atr=ATR(h,l,cl),rsi=RSI(cl),roc=ROC(cl),vwap=VWAP_session(h,l,cl,v,times),ob=OBV(cl,v),vr=v.at(-1)/(SMA(v,20).at(-1)||v.at(-1)||1);return{ema20:EMA(cl,20),ema50:EMA(cl,50),ema200:EMA(cl,200),rsi:rsi.at(-1),rsiArr:rsi,macd:mac,atr:atr.at(-1),atrArr:atr,boll,vwap,obv:ob,roc:roc.at(-1),volRatio:vr,close:cl,high:h,low:l,vol:v,times}}
 /* v5: btc parametresi artık btcContext objesi (dp, entropy, state, isChaotic).
    Eski int değer geri uyumlu (sayı gelirse {dp:btc} olarak normalize edilir).
-   Yeni: depthMetrics (orderbook) ve fundingPct opsiyonel girdiler — Field Model'e gerçek likidite ve funding crowding girer. */
+   v5.0.2 Vercel Fix: Türev/orderbook/funding verileri karar motoruna bağlanmaz; sadece panelde izlenir. */
 function analyze(sym,c,btcCtx=50,source="VERİ HATASI",error=null,market="none",ticker=null,extras={}){
   if(!c||!c.length)return{symbol:sym,source,error,market,signal:"NO_TRADE",state:"NO_TRADE_ZONE",price:null,change:null,field:{},tech:{},levels:{supports:[],resistances:[]},reasons:{positive:[],negative:["Veri yok"],summary:""},diag:error||"Veri yok"};
   /* btcCtx normalize */
@@ -267,9 +267,9 @@ function analyze(sym,c,btcCtx=50,source="VERİ HATASI",error=null,market="none",
   let btcDp=btc.dp||50;
   let t=technicals(c),cl=t.close,price=ticker?.price||cl.at(-1),change=ticker?.change??((cl.at(-1)-cl.at(-25))/(cl.at(-25)||1)*100),lv=levels(c);
   let dp=dirPressure(c,t),vol=volPressure(c,t),vFlow=volumeFlow(c,t),mom=momentumScore(c,t),vc=volumeScore(c,t),comp=compressionScore(t),cha=chaosScore(c);
-  /* v5: Real liquidity (orderbook) — varsa volumeFlow ile blend, yoksa volumeFlow tek başına */
-  let realLiq=extras.depthMetrics?liquidityDepthScore(extras.depthMetrics):null;
-  let liq=realLiq!=null?clamp(vFlow*0.55+realLiq*0.45):vFlow;
+  /* v5.0.2 Vercel Fix: Türev/orderbook likiditesi karar motoruna bağlanmaz. */
+  let realLiq=null;
+  let liq=vFlow;
   let contr=contradictions(c,t,btcDp,lv),res=resonance(c);
   let w=st.settings.weights||{trend:25,momentum:20,liquidity:20,volume:15,btc:10,entropy:20};
   let trendBias=(dp-50)*(w.trend/25)+(mom-50)*(w.momentum/20)+(liq-50)*(w.liquidity/20)+(vc-50)*(w.volume/15)+(btcDp-50)*(w.btc/18);
@@ -282,13 +282,8 @@ function analyze(sym,c,btcCtx=50,source="VERİ HATASI",error=null,market="none",
   let resAdj=res.confidence>15?res.bias*.10:0;
   let longQ=clamp(harmony-entropy*.35-contr.score*.35+(dp-50)*.48+levelAdv.long+resAdj+(btcDp>60?5:btcDp<40?-8:0));
   let shortQ=clamp(harmony-entropy*.35-contr.score*.35+(50-dp)*.48+levelAdv.short-resAdj+(btcDp<40?5:btcDp>60?-8:0));
-  /* v5: Funding contrarian. Extreme positive funding (long crowding) → LONG kalitesi düşer.
-     Extreme negative funding (short crowding) → SHORT kalitesi düşer. Eşik ±0.05% / 8h. */
-  let fundingPct=extras.fundingPct;
-  if(fundingPct!=null){
-    if(fundingPct>0.05){longQ=clamp(longQ-Math.min((fundingPct-0.05)*60,15));shortQ=clamp(shortQ+Math.min((fundingPct-0.05)*30,8))}
-    else if(fundingPct<-0.05){shortQ=clamp(shortQ-Math.min((-fundingPct-0.05)*60,15));longQ=clamp(longQ+Math.min((-fundingPct-0.05)*30,8))}
-  }
+  /* v5.0.2 Vercel Fix: Funding karar motoruna bağlanmaz. */
+  let fundingPct=null;
   let signal=decide({longQ,shortQ,harmony,entropy,dp,liq,state,levelAdv});
   let plan=tradePlan(signal,price,lv,t.atr,c,entropy,contr.score);
   let reasons=signalReasons(signal,{dp,vol,liq,mom,vc,harmony,entropy,contr,lv,price,btc:btcDp,levelAdv,state,t});
@@ -352,19 +347,16 @@ async function refresh(){if(st.loading)return;st.loading=true;setStatus("loading
   /* AbortController: önceki refresh hala devam ediyorsa iptal et */
   if(st._refreshAbort){try{st._refreshAbort.abort()}catch{}}
   st._refreshAbort=new AbortController();
-  let [mkt,der]=await Promise.all([Promise.allSettled(st.settings.symbols.map(s=>getMarket(s,st.tf))),getDerivatives()]);
+  let [mkt]=await Promise.all([Promise.allSettled(st.settings.symbols.map(s=>getMarket(s,st.tf)))]); let der=null;
   let raw={};for(let x of mkt){if(x.status=="fulfilled")raw[x.value.symbol]=x.value;else log("Promise hata "+x.reason)}
   /* BTC önce analiz edilir, context tüm altcoinlere aktarılır */
   let b=raw.BTCUSDT;
-  let btcExtras={};
-  if(der&&!der.error&&der.symbol==="BTCUSDT"){btcExtras.depthMetrics=der.depthMetrics;btcExtras.fundingPct=der.summary?.lastFundingRatePct}
+  let btcExtras={}; /* v5.0.2 Vercel Fix: global türev datası analiz/karar motoruna verilmez */
   let btcA=b?analyze("BTCUSDT",b.candles,50,b.source,b.error,b.market,b.ticker,btcExtras):null;
   let btcContext=btcA?{dp:btcA.field?.dp||50,entropy:btcA.field?.entropy||50,state:btcA.state||"EXPANSION",isChaotic:btcA.state==="CHAOS"||(btcA.field?.entropy||0)>75}:{dp:50,entropy:50,state:"EXPANSION",isChaotic:false};
   st.rows={};st.raw={};
   for(let s of st.settings.symbols){let x=raw[s];st.raw[s]=x;
-    let extras={};
-    if(s==="BTCUSDT")extras=btcExtras;
-    else if(der&&!der.error&&der.symbol===s){extras.depthMetrics=der.depthMetrics;extras.fundingPct=der.summary?.lastFundingRatePct}
+    let extras={}; /* v5.0.2 Vercel Fix: türev datası sinyal kararına girmez */
     st.rows[s]=analyze(s,x?.candles||[],btcContext,x?.source||"VERİ HATASI",x?.error||null,x?.market||"none",x?.ticker,extras)}
   st.deriv={loading:false,data:der?.error?null:der,error:der?.error||null,lastUpdate:Date.now()};
   st.lastUpdate=Date.now();st.loading=false;
